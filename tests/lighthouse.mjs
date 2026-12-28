@@ -10,6 +10,7 @@ const origin="http://127.0.0.1:18871",port=19223;
 const user="lighthouse.sintetico",code="credencial-sintetica-lighthouse-2026";
 const server=createClinicalServer({origin,users:new Map([[user,hashAccessCode(code)]])});
 await new Promise((resolve,reject)=>server.listen(18871,"127.0.0.1",resolve).once("error",reject));
+let clinicalAssetResponses=0;server.on("request",(req,res)=>{if(req.url==="/assets/clinical.js")res.once("finish",()=>{if(res.statusCode===200)clinicalAssetResponses++;});});
 const profile=await mkdtemp(join(tmpdir(),"clinical-lh-"));
 let chrome,browser;
 try{
@@ -21,14 +22,14 @@ try{
  browser=await chromium.connectOverCDP("http://127.0.0.1:"+port);
  const context=browser.contexts()[0];await context.addCookies([{name,value,url:origin,httpOnly:true,sameSite:"Strict"}]);
  for(const formFactor of ["mobile","desktop"]){
+  const previous=clinicalAssetResponses;
   const result=await lighthouse(origin,{port,output:"json",logLevel:"error"},{extends:"lighthouse:default",settings:{onlyCategories:["performance","accessibility","best-practices"],disableStorageReset:true,formFactor,...(formFactor==="desktop"?{screenEmulation:{mobile:false,width:1440,height:900,deviceScaleFactor:1,disabled:false}}:{}),extraHeaders:{Cookie:cookie}}});
   assert.ok(result?.lhr);assert.ok(!result.lhr.runtimeError,JSON.stringify(result.lhr.runtimeError));
-  const requests=result.lhr.audits["network-requests"]?.details?.items||[];let verified=requests.some(r=>r.url===origin+"/assets/clinical.js"&&r.statusCode===200);const pages=context.pages();for(const page of pages)if(page.url().startsWith(origin)&&await page.locator("#start").count())verified=true;
-  assert.ok(verified,"A auditoria precisa medir a área autenticada, não a tela de login");
+  assert.ok(clinicalAssetResponses>previous,"A auditoria precisa medir recursos autenticados, não a tela de login");
   const scores=Object.fromEntries(Object.entries(result.lhr.categories).map(([k,v])=>[k,Math.round(v.score*100)]));
   console.log("LIGHTHOUSE "+formFactor+" "+JSON.stringify(scores));
   assert.ok(scores.performance>=90,"Performance abaixo de 90");
   assert.ok(scores.accessibility>=95,"Acessibilidade abaixo de 95");
   assert.ok(scores["best-practices"]>=95,"Boas práticas abaixo de 95");
  }
-}finally{await browser?.close();chrome?.kill("SIGTERM");await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:3}).catch(()=>{});}
+}finally{await browser?.close().catch(()=>{});chrome?.kill("SIGTERM");await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:3}).catch(()=>{});}
