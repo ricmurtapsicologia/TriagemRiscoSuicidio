@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import {chromium} from "playwright";
+import axe from "axe-core";
+import {createStaticFixture,PREFIX} from "./static-fixture.mjs";
+const server=createStaticFixture();
+await new Promise((resolve,reject)=>server.listen(0,"127.0.0.1",resolve).once("error",reject));
+const origin="http://127.0.0.1:"+server.address().port;
+const base=origin+PREFIX;
+let browser;
+try{
+ browser=await chromium.launch({headless:true});
+ const ctx=await browser.newContext({viewport:{width:1440,height:900}});
+ const page=await ctx.newPage();
+ const errors=[],requests=[];page.setDefaultTimeout(10000);page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>requests.push({url:r.url(),method:r.method()}));page.on("dialog",d=>d.accept());
+ await page.addInitScript(()=>{window.print=()=>{};});
+ await page.goto(base);
+ assert.ok(await page.getByText(/endereço é público/).isVisible());
+ assert.equal(await page.locator("form").count(),0);
+ await page.locator("#start").waitFor();
+ assert.ok(await page.locator("#hero").isVisible());
+ const hero=await page.locator(".hero-photo").evaluate(el=>getComputedStyle(el).backgroundImage);assert.match(hero,/hero.webp/);
+ const requestsBefore=requests.length;
+ await page.evaluate(axe.source);
+ const checkA11y=async(label)=>{const result=await page.evaluate(async()=>window.axe.run(document,{runOnly:{type:"tag",values:["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"]}}));const violations=result.violations.filter(v=>["critical","serious"].includes(v.impact));assert.deepEqual(violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.map(n=>n.target)})),[],"Acessibilidade "+label);};
+ await checkA11y("abertura");
+ await page.locator("#start").click();await page.getByRole("heading",{name:"Segurança imediata",exact:true}).waitFor();
+ await checkA11y("segurança imediata");
+ await page.locator("#field-immediate").selectOption("Necessita intervenção imediata");
+ assert.ok(await page.getByText("Não aguarde o preenchimento.",{exact:true}).isVisible());
+ await page.locator("#field-immediateAction").fill("Providência simulada A");
+ await page.locator("#safetyOpen").click();assert.ok(await page.locator("#safetyDialog").isVisible());await page.locator("#closeSafety").click();
+ await page.locator("#next").click();assert.equal(await page.locator("#field-caseCode,#field-professional").count(),0);
+ await page.locator("#field-context").fill("MARCADOR_CLINICO_SINTETICO");
+ await page.locator("#next").click();assert.equal(await page.locator("#ideation-2").isChecked(),true);await page.locator("#ideation-0").check();
+ await page.locator("#next").click();await page.locator("#field-formulation").fill("Síntese simulada");
+ await page.locator("#next").click();await page.locator("#field-coping").fill("Estratégia simulada");
+ await page.locator("#next").click();await page.locator("#field-decision").fill("Conduta simulada");await page.locator("#field-followUp").fill("Revisão simulada");
+ await page.locator("#next").click();
+ await checkA11y("revisão do registro");
+ const final=page.getByRole("button",{name:"Imprimir registro clínico / PDF",exact:true});const plan=page.getByRole("button",{name:"Imprimir plano de segurança / PDF",exact:true});
+ assert.equal(await final.isDisabled(),true);
+ await page.locator("#confirmReview").check();assert.equal(await final.isEnabled(),true);
+ await final.click();assert.match(await page.locator("#printRecord").textContent(),/MARCADOR_CLINICO_SINTETICO/);await page.evaluate(()=>dispatchEvent(new Event("afterprint")));
+ await plan.click();assert.doesNotMatch(await page.locator("#printPlan").textContent(),/MARCADOR_CLINICO_SINTETICO/);assert.match(await page.locator("#printPlan").textContent(),/Estratégia simulada/);await page.evaluate(()=>dispatchEvent(new Event("afterprint")));
+ await page.locator("#back").click();await page.locator("#field-followUp").fill("");await page.locator("#next").click();assert.equal(await final.isDisabled(),true);await page.locator("#confirmReview").check();assert.equal(await final.isDisabled(),true);
+ for(const width of [320,390,768,1024,1440,1920]){
+  await page.setViewportSize({width,height:900});
+  await page.locator("#steps").getByRole("button",{name:"Segurança imediata",exact:true}).click();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"Overflow em "+width);
+  const dimensions=await page.locator("#next").boundingBox();assert.ok(dimensions.height>=44,"Toque em "+width);
+ }
+ await page.locator("#reset").click();await page.locator("#discard").click();await page.locator("#start").click();
+ assert.equal(await page.locator("#field-immediate").inputValue(),"Ainda não avaliada");
+ await page.locator("#next").click();assert.equal(await page.locator("#field-context").inputValue(),"");
+ assert.equal(requests.slice(requestsBefore).filter(r=>r.method!=="GET"||!r.url.startsWith(origin)).length,0,"Nenhum envio clínico");
+ assert.equal(errors.length,0,errors.join("; "));
+ assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+ assert.equal((await ctx.cookies()).length,0);
+ // Browser lifecycle discard: request a pagehide in the isolated synthetic session.
+ await page.locator("#field-context").fill("MARCADOR_DE_NAVEGACAO");
+ await page.evaluate(()=>dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true})));
+ assert.ok(await page.locator("#hero").isVisible());
+ assert.equal(await page.locator("#stepContent").textContent(),"");
+ console.log("E2E: Pages subpath público, segurança, 7 etapas, exportação separada, lacunas, descarte, 6 viewports, acessibilidade automatizada e ausência de transmissão clínica.");
+ await ctx.close();
+}finally{await browser?.close();await new Promise(r=>server.close(r));}

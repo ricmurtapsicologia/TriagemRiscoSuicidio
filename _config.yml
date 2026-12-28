@@ -1,0 +1,14 @@
+# GitHub Pages public static clinical reference; no server-side authentication.
+exclude:
+  - _professional
+  - docs
+  - audits
+  - tests
+  - README.md
+  - server.mjs
+  - local.mjs
+  - package.json
+  - package-lock.json
+  - node_modules
+  - .github
+  - .gitignore
