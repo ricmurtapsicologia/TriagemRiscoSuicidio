@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
+import axe from "axe-core";
 import {createClinicalServer,hashAccessCode} from "../server.mjs";
 const origin="http://127.0.0.1:18870";
 const user="profissional.sintetico";const code="teste-sintetico-ci-2026-000001";const server=createClinicalServer({origin,users:new Map([[user,hashAccessCode(code)]])});
@@ -9,17 +10,23 @@ try{
  browser=await chromium.launch({headless:true});
  const ctx=await browser.newContext({viewport:{width:1440,height:900}});
  const page=await ctx.newPage();
- const errors=[],requests=[];page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>requests.push({url:r.url(),method:r.method()}));page.on("dialog",d=>d.accept());
+ const errors=[],requests=[];page.setDefaultTimeout(10000);page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>requests.push({url:r.url(),method:r.method()}));page.on("dialog",d=>d.accept());
  await page.addInitScript(()=>{window.print=()=>{};});
  await page.goto(origin);
  await page.getByLabel("Identificação profissional").fill(user);
  await page.getByLabel("Código de acesso").fill(code);
+ const loginResponse=page.waitForResponse(r=>r.url()===origin+"/auth/login"&&r.request().method()==="POST");
  await page.getByRole("button",{name:"Entrar",exact:true}).click();
+ const authResponse=await loginResponse;assert.equal(authResponse.status(),303,"Resposta do login no navegador");
  await page.locator("#start").waitFor();
  assert.ok(await page.locator("#hero").isVisible());
  const hero=await page.locator(".hero-photo").evaluate(el=>getComputedStyle(el).backgroundImage);assert.match(hero,/hero.webp/);
  const requestsBefore=requests.length;
+ await page.evaluate(axe.source);
+ const checkA11y=async(label)=>{const result=await page.evaluate(async()=>window.axe.run(document,{runOnly:{type:"tag",values:["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"]}}));const violations=result.violations.filter(v=>["critical","serious"].includes(v.impact));assert.deepEqual(violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.map(n=>n.target)})),[],"Acessibilidade "+label);};
+ await checkA11y("abertura");
  await page.locator("#start").click();await page.getByRole("heading",{name:"Segurança imediata",exact:true}).waitFor();
+ await checkA11y("segurança imediata");
  await page.locator("#field-immediate").selectOption("Necessita intervenção imediata");
  assert.ok(await page.getByText("Não aguarde o preenchimento.",{exact:true}).isVisible());
  await page.locator("#field-immediateAction").fill("Providência simulada A");
@@ -31,6 +38,7 @@ try{
  await page.locator("#next").click();await page.locator("#field-coping").fill("Estratégia simulada");
  await page.locator("#next").click();await page.locator("#field-decision").fill("Conduta simulada");await page.locator("#field-followUp").fill("Revisão simulada");
  await page.locator("#next").click();
+ await checkA11y("revisão do registro");
  const final=page.getByRole("button",{name:"Imprimir registro clínico / PDF",exact:true});const plan=page.getByRole("button",{name:"Imprimir plano de segurança / PDF",exact:true});
  assert.equal(await final.isDisabled(),true);
  await page.locator("#confirmReview").check();assert.equal(await final.isEnabled(),true);
@@ -48,6 +56,6 @@ try{
  await page.locator("#next").click();assert.equal(await page.locator("#field-context").inputValue(),"");
  assert.equal(requests.slice(requestsBefore).filter(r=>r.method!=="GET"||!r.url.startsWith(origin)).length,0,"Nenhum envio clínico");
  assert.equal(errors.length,0,errors.join("; "));
- console.log("E2E: login, segurança, 7 etapas, exportação separada, lacunas, descarte, 6 viewports e ausência de transmissão clínica.");
+ console.log("E2E: login, segurança, 7 etapas, exportação separada, lacunas, descarte, 6 viewports, acessibilidade automatizada e ausência de transmissão clínica.");
  await ctx.close();
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

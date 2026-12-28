@@ -1,7 +1,5 @@
 name: Clinical candidate checks
 on:
-  push:
-    branches: ['candidate/triagem-clinica-v2']
   pull_request:
     branches: [main]
 permissions:
@@ -21,7 +19,7 @@ jobs:
       - name: Model and endpoint tests
         run: npm test
       - name: Install browser test dependency
-        run: npm install --no-save --ignore-scripts playwright@1.62.1
+        run: npm install --no-save --ignore-scripts playwright@1.62.1 axe-core@4.10.3
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Browser regression and responsive checks

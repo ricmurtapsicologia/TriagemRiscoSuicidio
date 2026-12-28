@@ -1,0 +1,15 @@
+# GitHub Pages publishes only the non-clinical landing and its public assets.
+# The workspace is served separately by authenticated Node runtime.
+exclude:
+  - _professional
+  - docs
+  - audits
+  - tests
+  - README.md
+  - server.mjs
+  - local.mjs
+  - package.json
+  - package-lock.json
+  - node_modules
+  - .github
+  - .gitignore
