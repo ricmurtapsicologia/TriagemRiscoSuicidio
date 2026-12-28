@@ -19,8 +19,10 @@ jobs:
       - name: Model and endpoint tests
         run: npm test
       - name: Install browser test dependency
-        run: npm install --no-save --ignore-scripts playwright@1.62.1 axe-core@4.10.3
+        run: npm install --no-save --ignore-scripts playwright@1.62.1 axe-core@4.10.3 lighthouse@13.9.1
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Browser regression and responsive checks
         run: node tests/browser.e2e.mjs
+      - name: Lighthouse professional workspace (mobile and desktop)
+        run: node tests/lighthouse.mjs

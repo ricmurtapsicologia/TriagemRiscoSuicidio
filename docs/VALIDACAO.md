@@ -20,7 +20,7 @@ Processamento apenas em memória de página. Nenhuma transmissão de dados de en
 ## Evidências
 
 - Testes locais Node: 25/25 passaram em ambiente sintético, sem dados reais. Incluem modelo, lacunas, fluxo de urgência, não mistura entre documentos, autenticação, CSP, no-store, sessão, revogação, origem, limitação de tentativas, recusa de envio e ausência de scripts externos.
-- Testes E2E e responsividade: definidos no workflow, conclusão depende de execução CI. Lighthouse e WCAG 2.2 AA completos não medidos; não atribuir pontuação por inferência.
+- Testes E2E: CI 52395497724 concluído com sucesso, incluindo login em Chromium, sete etapas, separação de exportações, descarte, seis viewports (320–1920 px), ausência de transmissão clínica e checagem automatizada axe-core de violações sérias/críticas em três telas. Lighthouse: verificação automatizada adicionada, resultado depende da execução. A checagem axe não certifica WCAG 2.2 AA; revisão humana completa permanece necessária.
 - Fotografia editorial original gerada para o projeto em 28/12/2026, sem pessoas nem elementos sensíveis; versão WebP 1000x667. Nenhum ativo de Pinterest/Pexels foi copiado.
 - Revisão clínica independente, avaliação ético-regulatória aplicável, credenciamento profissional, hospedagem compatível e homologação real: pendentes.
 - Rollback: preservar main neste checkpoint; em futura publicação, revert do commit de merge, sem reativar a classificação legada sem avaliação explícita.
