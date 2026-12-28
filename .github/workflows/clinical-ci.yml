@@ -1,4 +1,4 @@
-name: Clinical candidate checks
+name: Clinical static candidate checks
 on:
   pull_request:
     branches: [main]
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Model and endpoint tests
+      - name: Model and static Pages tests
         run: npm test
       - name: Install browser test dependency
         run: npm install --no-save --ignore-scripts playwright@1.62.1 axe-core@4.10.3 lighthouse@13.9.1
@@ -24,5 +24,5 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Browser regression and responsive checks
         run: node tests/browser.e2e.mjs
-      - name: Lighthouse professional workspace (mobile and desktop)
+      - name: Lighthouse public professional reference (mobile and desktop)
         run: node tests/lighthouse.mjs

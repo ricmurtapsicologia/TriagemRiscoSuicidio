@@ -1,5 +1,4 @@
-# GitHub Pages publishes only the non-clinical landing and its public assets.
-# The workspace is served separately by authenticated Node runtime.
+# GitHub Pages public static clinical reference; no server-side authentication.
 exclude:
   - _professional
   - docs

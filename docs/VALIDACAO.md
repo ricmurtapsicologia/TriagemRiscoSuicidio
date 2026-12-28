@@ -24,3 +24,9 @@ Processamento apenas em memória de página. Nenhuma transmissão de dados de en
 - Fotografia editorial original gerada para o projeto em 28/12/2026, sem pessoas nem elementos sensíveis; versão WebP 1000x667. Nenhum ativo de Pinterest/Pexels foi copiado.
 - Revisão clínica independente, avaliação ético-regulatória aplicável, credenciamento profissional, hospedagem compatível e homologação real: pendentes.
 - Rollback: preservar main neste checkpoint; em futura publicação, revert do commit de merge, sem reativar a classificação legada sem avaliação explícita.
+
+
+## Adendo 2.1 — adaptação estática a GitHub Pages (candidato)
+
+A versão 2.0 autenticada descrita acima é checkpoint histórico, não o resultado desta adaptação. A versão 2.1 utiliza somente arquivos estáticos públicos, sem autenticação, login, API, servidor, armazenamento persistente ou transmissão de respostas pela aplicação. A página avisa que qualquer pessoa pode acessar o roteiro, que não é autopreenchimento, instrumento validado, classificação de risco ou substituto da avaliação profissional. Foram removidos campos de identificação; respostas voláteis devem evitar identificadores e detalhes únicos. Não declarar garantia de confidencialidade do dispositivo, nem confundir noindex com autenticação. CSP via meta restringe scripts/estilos/imagens a recursos locais e bloqueia conexões e envio de forms; não substitui headers HTTP de servidor. Descarte e pagehide/BFCache limpam respostas e buffers de impressão. Os links de referência externos são iniciados somente pelo visitante.
+Testes da arquitetura 2.1: modelo e HTTP estático executados localmente com dados fictícios (14/14). E2E e Lighthouse reprogramados para a rota Pages, a executar em CI; a evidência 2.0 autenticada não serve como homologação desta versão. Publicação e revisão clínica qualificada são decisões separadas.

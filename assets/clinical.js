@@ -1,7 +1,7 @@
-import {STEPS,STATES,PROTOCOL,initialState,recordGroups,planRows,reviewWarnings,canPrintFinal,hasPlan} from "/assets/model.js";
+import {STEPS,STATES,PROTOCOL,initialState,recordGroups,planRows,reviewWarnings,canPrintFinal,hasPlan} from "./model.js?v=2.1.0";
 const $=id=>document.getElementById(id);
 const el=(tag,props={},children=[])=>{const node=document.createElement(tag);for(const [key,value] of Object.entries(props)){if(key==="text")node.textContent=value;else if(key==="class")node.className=value;else if(key==="checked")node.checked=value;else node.setAttribute(key,value);}for(const child of children)node.append(child);return node;};
-let state=initialState(), step=0, started=false, confirmed=false, submittingLogout=false;
+let state=initialState(), step=0, started=false, confirmed=false;
 const change=(key,value)=>{state[key]=value;confirmed=false;};
 const notify=(text,warning=false)=>{const n=$("notice");n.hidden=!text;n.textContent=text||"";n.classList.toggle("warning",warning);};
 function field(f) {
@@ -29,23 +29,25 @@ function renderReview(container){const warnings=reviewWarnings(state);
 function render(focus=true){const current=STEPS[step];$("stepCounter").textContent="Etapa "+(step+1)+" de "+STEPS.length;$("progress").value=step+1;const nav=$("steps");nav.replaceChildren();STEPS.forEach((s,i)=>{const b=el("button",{type:"button",text:s.title,...(i===step?{"aria-current":"step"}:{})});b.addEventListener("click",()=>go(i));nav.append(b)});
  const panel=$("stepContent");panel.replaceChildren();const heading=el("h2",{id:"stepHeading",tabindex:"-1",text:current.title});panel.append(el("div",{class:"step-header"},[heading,el("p",{text:current.intro})]));
  if(step===0){panel.append(el("div",{class:"alert",id:"safetyState","aria-live":"polite"}));}
- if(step===1){const grid=el("div",{class:"field-grid"});current.fields.slice(0,4).forEach(f=>grid.append(field(f)));panel.append(grid,field(current.fields[4]));}
+ if(step===1){const grid=el("div",{class:"field-grid"});current.fields.slice(0,2).forEach(f=>grid.append(field(f)));panel.append(grid,field(current.fields[2]));}
  else for(const f of current.fields||[])panel.append(field(f));
  if(current.domains)for(const d of current.domains)panel.append(domain(d));
  if(step===6)renderReview(panel);
  $("back").hidden=step===0;$("next").hidden=step===6;$("next").textContent=step===5?"Revisar registro":"Continuar";refreshSafety();notify("");
  if(focus){heading.focus();heading.scrollIntoView({block:"start",behavior:"instant"});}
 }
-function begin(){if(started){go(0);return;}started=true;state=initialState();step=0;confirmed=false;$("hero").hidden=true;$("intro").hidden=true;$("workspace").hidden=false;render();}
+function begin(){if(started){go(0);return;}started=true;$("headerReset").hidden=false;state=initialState();step=0;confirmed=false;$("hero").hidden=true;$("intro").hidden=true;$("workspace").hidden=false;render();}
 function go(index){if(!started)begin();if(!Number.isInteger(index)||index<0||index>=STEPS.length)return;step=index;render();}
 function doPrint(kind,draft){document.body.classList.remove("print-record","print-plan");$("printRecord").replaceChildren();$("printPlan").replaceChildren();
- const target=kind==="record"?$("printRecord"):$("printPlan");target.append(el("h1",{text:kind==="record"?"Registro de avaliação clínica":"Plano colaborativo de segurança"}));if(kind==="record"){target.append(el("p",{text:draft?"RASCUNHO — INCOMPLETO / NÃO FINALIZADO":"Registro revisado pelo profissional"}),el("p",{text:"Roteiro de apoio à entrevista, não padronizado · versão "+PROTOCOL.version}));for(const group of recordGroups(state))target.append(reviewBlock(group));if(draft){const warns=reviewWarnings(state);if(warns.length)target.append(el("p",{text:"Pontos pendentes: "+warns.join(" ")}));}}else{target.append(el("p",{text:"Plano acordado na avaliação. Revise com o profissional e atualize quando necessário."}));target.append(reviewBlock({title:"Meu plano de segurança",rows:planRows(state)}),el("p",{text:"Em situação de risco imediato, procure atendimento de urgência, como SAMU (192), UPA ou pronto-socorro. Este plano não substitui atendimento de emergência."}));}
+ const target=kind==="record"?$("printRecord"):$("printPlan");target.append(el("h1",{text:kind==="record"?"Registro local de avaliação clínica":"Plano colaborativo de segurança"}));if(kind==="record"){target.append(el("p",{text:draft?"RASCUNHO — INCOMPLETO / NÃO FINALIZADO":"Registro revisado pelo profissional — sem identificação"}),el("p",{text:"Roteiro de apoio à entrevista, não padronizado · versão "+PROTOCOL.version}));for(const group of recordGroups(state))target.append(reviewBlock(group));if(draft){const warns=reviewWarnings(state);if(warns.length)target.append(el("p",{text:"Pontos pendentes: "+warns.join(" ")}));}}else{target.append(el("p",{text:"Plano acordado na avaliação. Revise com o profissional e atualize quando necessário. Proteja esta cópia separadamente."}));target.append(reviewBlock({title:"Meu plano de segurança",rows:planRows(state)}),el("p",{text:"Em situação de risco imediato, procure atendimento de urgência, como SAMU (192), UPA ou pronto-socorro. Este plano não substitui atendimento de emergência."}));}
  document.body.classList.add(kind==="record"?"print-record":"print-plan");window.print();
 }
 function clearPrint(){document.body.classList.remove("print-record","print-plan");$("printRecord").replaceChildren();$("printPlan").replaceChildren();}
 window.addEventListener("afterprint",clearPrint);
-function discard(){state=initialState();confirmed=false;started=false;step=0;clearPrint();$("stepContent").replaceChildren();$("steps").replaceChildren();$("workspace").hidden=true;$("hero").hidden=false;$("intro").hidden=false;$("resetDialog").close();$("start").focus();}
-$("start").addEventListener("click",begin);$("next").addEventListener("click",()=>go(step+1));$("back").addEventListener("click",()=>go(step-1));$("reset").addEventListener("click",()=>$("resetDialog").showModal());$("keep").addEventListener("click",()=>$("resetDialog").close());$("discard").addEventListener("click",discard);
+function discard(focus=true){state=initialState();confirmed=false;started=false;step=0;clearPrint();$("stepContent").replaceChildren();$("steps").replaceChildren();$("notice").textContent="";$("notice").hidden=true;$("workspace").hidden=true;$("hero").hidden=false;$("intro").hidden=false;$("headerReset").hidden=true;for(const id of ["safetyDialog","resetDialog"])if($(id).open)$(id).close();if(focus)$("start").focus();}
+$("start").addEventListener("click",begin);$("next").addEventListener("click",()=>go(step+1));$("back").addEventListener("click",()=>go(step-1));$("reset").addEventListener("click",()=>$("resetDialog").showModal());$("keep").addEventListener("click",()=>$("resetDialog").close());$("discard").addEventListener("click",()=>discard());$("headerReset").addEventListener("click",()=>$("resetDialog").showModal());
 $("safetyOpen").addEventListener("click",()=>$("safetyDialog").showModal());$("closeSafety").addEventListener("click",()=>$("safetyDialog").close());$("gotoSafety").addEventListener("click",()=>{$("safetyDialog").close();go(0);});
-$("signOut").closest("form").addEventListener("submit",e=>{if(started&&!submittingLogout&&!window.confirm("Sair e descartar os dados desta sessão?")){e.preventDefault();return;}submittingLogout=true;state=initialState();confirmed=false;clearPrint();$("stepContent").replaceChildren();});
-window.addEventListener("pageshow",e=>{if(e.persisted){location.reload();}});window.addEventListener("beforeunload",e=>{if(started&&!submittingLogout){e.preventDefault();e.returnValue="";}});
+// Clear volatile values on ordinary navigation and on a browser back/forward-cache restore.
+window.addEventListener("pagehide",()=>{if(started)discard(false);});
+window.addEventListener("pageshow",e=>{if(e.persisted)discard(false);});
+window.addEventListener("beforeunload",e=>{if(started){e.preventDefault();e.returnValue="";}});

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
 import axe from "axe-core";
-import {createClinicalServer,hashAccessCode} from "../server.mjs";
-const origin="http://127.0.0.1:18870";
-const user="profissional.sintetico";const code="teste-sintetico-ci-2026-000001";const server=createClinicalServer({origin,users:new Map([[user,hashAccessCode(code)]])});
-await new Promise((resolve,reject)=>server.listen(18870,"127.0.0.1",resolve).once("error",reject));
+import {createStaticFixture,PREFIX} from "./static-fixture.mjs";
+const server=createStaticFixture();
+await new Promise((resolve,reject)=>server.listen(0,"127.0.0.1",resolve).once("error",reject));
+const origin="http://127.0.0.1:"+server.address().port;
+const base=origin+PREFIX;
 let browser;
 try{
  browser=await chromium.launch({headless:true});
@@ -12,12 +13,9 @@ try{
  const page=await ctx.newPage();
  const errors=[],requests=[];page.setDefaultTimeout(10000);page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>requests.push({url:r.url(),method:r.method()}));page.on("dialog",d=>d.accept());
  await page.addInitScript(()=>{window.print=()=>{};});
- await page.goto(origin);
- await page.getByLabel("Identificação profissional").fill(user);
- await page.getByLabel("Código de acesso").fill(code);
- const loginResponse=page.waitForResponse(r=>r.url()===origin+"/auth/login"&&r.request().method()==="POST");
- await page.getByRole("button",{name:"Entrar",exact:true}).click();
- const authResponse=await loginResponse;assert.equal(authResponse.status(),303,"Resposta do login no navegador");
+ await page.goto(base);
+ assert.ok(await page.getByText(/endereço é público/).isVisible());
+ assert.equal(await page.locator("form").count(),0);
  await page.locator("#start").waitFor();
  assert.ok(await page.locator("#hero").isVisible());
  const hero=await page.locator(".hero-photo").evaluate(el=>getComputedStyle(el).backgroundImage);assert.match(hero,/hero.webp/);
@@ -31,7 +29,7 @@ try{
  assert.ok(await page.getByText("Não aguarde o preenchimento.",{exact:true}).isVisible());
  await page.locator("#field-immediateAction").fill("Providência simulada A");
  await page.locator("#safetyOpen").click();assert.ok(await page.locator("#safetyDialog").isVisible());await page.locator("#closeSafety").click();
- await page.locator("#next").click();await page.locator("#field-professional").fill("Psicólogo sintético");
+ await page.locator("#next").click();assert.equal(await page.locator("#field-caseCode,#field-professional").count(),0);
  await page.locator("#field-context").fill("MARCADOR_CLINICO_SINTETICO");
  await page.locator("#next").click();assert.equal(await page.locator("#ideation-2").isChecked(),true);await page.locator("#ideation-0").check();
  await page.locator("#next").click();await page.locator("#field-formulation").fill("Síntese simulada");
@@ -56,6 +54,13 @@ try{
  await page.locator("#next").click();assert.equal(await page.locator("#field-context").inputValue(),"");
  assert.equal(requests.slice(requestsBefore).filter(r=>r.method!=="GET"||!r.url.startsWith(origin)).length,0,"Nenhum envio clínico");
  assert.equal(errors.length,0,errors.join("; "));
- console.log("E2E: login, segurança, 7 etapas, exportação separada, lacunas, descarte, 6 viewports, acessibilidade automatizada e ausência de transmissão clínica.");
+ assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+ assert.equal((await ctx.cookies()).length,0);
+ // Browser lifecycle discard: request a pagehide in the isolated synthetic session.
+ await page.locator("#field-context").fill("MARCADOR_DE_NAVEGACAO");
+ await page.evaluate(()=>dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true})));
+ assert.ok(await page.locator("#hero").isVisible());
+ assert.equal(await page.locator("#stepContent").textContent(),"");
+ console.log("E2E: Pages subpath público, segurança, 7 etapas, exportação separada, lacunas, descarte, 6 viewports, acessibilidade automatizada e ausência de transmissão clínica.");
  await ctx.close();
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
